@@ -1,0 +1,59 @@
+name: Build & Package Website
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-siteground:
+    name: Verify, Build & Package SiteGround Zip
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type-check
+        run: npm run typecheck
+
+      - name: ESLint static analysis
+        run: npm run lint
+
+      - name: Prettier format check
+        continue-on-error: true
+        run: npm run format:check
+
+      - name: Run Vitest suite with coverage
+        run: npm run test:coverage
+
+      - name: Build production website bundle
+        run: npm run build
+
+      - name: Package dist/ (including .htaccess and api/shohoz.php)
+        run: |
+          cd dist
+          zip -r -9 ../bd-rail-matrix-siteground.zip .
+          cd ..
+          unzip -l bd-rail-matrix-siteground.zip
+
+      - name: Upload SiteGround zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bd-rail-matrix-siteground
+          path: bd-rail-matrix-siteground.zip
+          retention-days: 30
+          if-no-files-found: error

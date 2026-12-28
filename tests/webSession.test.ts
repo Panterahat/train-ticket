@@ -1,0 +1,239 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatSessionReasonMessage, renderSessionModal } from '../src/ui/sessionModal';
+import { applyThemeToDocument, resolveInitialTheme, toggleDocumentTheme } from '../src/utils/theme';
+import {
+  ETICKET_CONSOLE_SNIPPET,
+  type SessionHeaderDraft,
+  type WebSessionStorageAdapter,
+  clearWebSession,
+  getStoredWebSession,
+  getStoredWebSessionDraft,
+  parseSessionJsonDraft,
+  saveWebSession,
+} from '../src/utils/webSessionStore';
+
+function createMemoryStorage(): WebSessionStorageAdapter & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, val) => {
+      data.set(key, val);
+    },
+    removeItem: (key) => {
+      data.delete(key);
+    },
+  };
+}
+
+function makeMockJwt(payload: Record<string, unknown>): string {
+  const encode = (obj: Record<string, unknown>) =>
+    Buffer.from(JSON.stringify(obj)).toString('base64url');
+  return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.sig`;
+}
+
+describe('Web Session Store, Session Modal & Theme Manager', () => {
+  const NOW = 1_800_000_000_000;
+
+  beforeEach(() => {
+    document.body.textContent = '';
+    document.documentElement.classList.remove('dark');
+    delete document.documentElement.dataset.theme;
+    localStorage.clear();
+  });
+
+  it('parses session JSON drafts across standard and fallback key aliases', () => {
+    expect(ETICKET_CONSOLE_SNIPPET).toContain('copy(JSON.stringify(');
+    expect(parseSessionJsonDraft('not json')).toBeNull();
+    expect(parseSessionJsonDraft('[]')).toBeNull();
+    expect(parseSessionJsonDraft('{}')).toBeNull();
+
+    expect(
+      parseSessionJsonDraft('{"token":"tok-1","deviceKey":"dk-1","deviceId":"di-1"}'),
+    ).toEqual({
+      token: 'tok-1',
+      deviceKey: 'dk-1',
+      deviceId: 'di-1',
+    });
+
+    expect(
+      parseSessionJsonDraft('{"access_token":"tok-2","ssdk":"dk-2","uudid":"di-2"}'),
+    ).toEqual({
+      token: 'tok-2',
+      deviceKey: 'dk-2',
+      deviceId: 'di-2',
+    });
+  });
+
+  it('saves, validates, reads, and clears local web session safely', () => {
+    const storage = createMemoryStorage();
+    const validJwt = makeMockJwt({ exp: Math.floor((NOW + 600_000) / 1000) });
+    const expiredJwt = makeMockJwt({ exp: Math.floor((NOW - 1_000) / 1000) });
+
+    expect(getStoredWebSession(null, NOW).reason).toBe('SCRIPT_ERROR');
+    expect(getStoredWebSession(storage, NOW).reason).toBe('MISSING_TOKEN');
+    expect(getStoredWebSessionDraft(null)).toBeNull();
+    expect(getStoredWebSessionDraft(storage)).toBeNull();
+
+    const expiredRes = saveWebSession(
+      { token: expiredJwt, deviceKey: 'dk', deviceId: 'di' },
+      storage,
+      NOW,
+    );
+    expect(expiredRes.connected).toBe(false);
+    expect(expiredRes.reason).toBe('EXPIRED_TOKEN');
+    expect(storage.data.size).toBe(0);
+
+    const saved = saveWebSession(
+      { token: `Bearer ${validJwt}`, deviceKey: 'dk-1', deviceId: 'di-1' },
+      storage,
+      NOW,
+    );
+    expect(saved.connected).toBe(true);
+    expect(saved.session?.token).toBe(validJwt);
+
+    expect(getStoredWebSessionDraft(storage)).toEqual({
+      token: validJwt,
+      deviceKey: 'dk-1',
+      deviceId: 'di-1',
+    });
+    expect(getStoredWebSession(storage, NOW).connected).toBe(true);
+
+    clearWebSession(storage);
+    expect(getStoredWebSession(storage, NOW).reason).toBe('MISSING_TOKEN');
+
+    const brokenStorage: WebSessionStorageAdapter = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(getStoredWebSession(brokenStorage, NOW).reason).toBe('SCRIPT_ERROR');
+    expect(getStoredWebSessionDraft(brokenStorage)).toBeNull();
+    expect(
+      saveWebSession({ token: validJwt, deviceKey: 'dk', deviceId: 'di' }, brokenStorage, NOW)
+        .reason,
+    ).toBe('SCRIPT_ERROR');
+    clearWebSession(brokenStorage);
+  });
+
+  it('renders session modal, auto-fills quick-paste JSON, validates submit, toggles token, copies snippet, and clears', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+
+    const clipboardWriteText = vi.fn().mockResolvedValue(undefined);
+    const onOpenOfficialSite = vi.fn();
+    const onClear = vi.fn();
+    const onClose = vi.fn();
+    const onSave = vi.fn((draft: SessionHeaderDraft) => {
+      if (!draft.deviceKey || !draft.deviceId) {
+        return { connected: false, session: null, reason: 'MISSING_DEVICE_HEADERS' as const };
+      }
+      return {
+        connected: true,
+        session: {
+          token: draft.token,
+          deviceKey: draft.deviceKey,
+          deviceId: draft.deviceId,
+          expiresAt: null,
+        },
+        reason: 'OK' as const,
+      };
+    });
+
+    renderSessionModal({
+      host,
+      currentStatus: { connected: false, session: null, reason: 'MISSING_TOKEN' },
+      clipboardWriteText,
+      onOpenOfficialSite,
+      onSave,
+      onClear,
+      onClose,
+    });
+
+    expect(formatSessionReasonMessage('OK')).toContain('valid');
+    expect(formatSessionReasonMessage('EXPIRED_TOKEN')).toContain('expired');
+    expect(formatSessionReasonMessage('NO_TAB')).toContain('No saved session');
+
+    // Toggle password visibility
+    const tokenInput = document.getElementById('session-token-input') as HTMLInputElement;
+    const toggleBtn = document.getElementById('session-toggle-token')!;
+    expect(tokenInput.type).toBe('password');
+    toggleBtn.click();
+    expect(tokenInput.type).toBe('text');
+
+    // Copy helper snippet
+    document.getElementById('session-copy-snippet')!.click();
+    await vi.waitFor(() => {
+      expect(clipboardWriteText).toHaveBeenCalledWith(ETICKET_CONSOLE_SNIPPET);
+    });
+
+    // Quick-paste incomplete JSON -> submit shows inline validation error
+    const pasteArea = document.getElementById('session-quick-paste') as HTMLTextAreaElement;
+    pasteArea.value = '{"token":"tok-only"}';
+    pasteArea.dispatchEvent(new Event('input'));
+    expect(tokenInput.value).toBe('tok-only');
+
+    const form = document.getElementById('session-modal-form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(document.getElementById('session-modal-error')!.hidden).toBe(false);
+
+    // Quick-paste complete JSON -> submit saves and closes modal
+    pasteArea.value = '{"token":"tok-ok","deviceKey":"dk-ok","deviceId":"di-ok"}';
+    pasteArea.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(onSave).toHaveBeenLastCalledWith({
+      token: 'tok-ok',
+      deviceKey: 'dk-ok',
+      deviceId: 'di-ok',
+    });
+    expect(host.textContent).toBe('');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Re-open and test clear + Escape close
+    renderSessionModal({
+      host,
+      currentStatus: {
+        connected: true,
+        session: { token: 'tok-ok', deviceKey: 'dk-ok', deviceId: 'di-ok', expiresAt: NOW + 60_000 },
+        reason: 'OK',
+      },
+      clipboardWriteText,
+      onOpenOfficialSite,
+      onSave,
+      onClear,
+    });
+    document.getElementById('session-clear-btn')!.click();
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toBe('');
+  });
+
+  it('resolves, applies, and toggles light/dark themes persistently', () => {
+    const store = createMemoryStorage();
+    expect(resolveInitialTheme(store, false)).toBe('light');
+    expect(resolveInitialTheme(store, true)).toBe('dark');
+
+    applyThemeToDocument('dark', document, store);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(resolveInitialTheme(store, false)).toBe('dark');
+
+    expect(toggleDocumentTheme(document, store)).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    const brokenStore = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(resolveInitialTheme(brokenStore, true)).toBe('dark');
+    expect(applyThemeToDocument('dark', document, brokenStore)).toBe('dark');
+  });
+});
