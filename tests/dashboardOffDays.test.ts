@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountDashboard } from '../src/dashboard';
 import type { TrainDefinition } from '../src/types/rail';
 
@@ -14,8 +14,14 @@ const TRAIN: TrainDefinition = {
 
 describe('Dashboard: dynamic off-day handling from live train-routes API', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-22T06:00:00Z'));
     localStorage.clear();
     document.body.textContent = '';
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('snaps initial date to a running day, rejects off-day picks, and accepts running days', async () => {

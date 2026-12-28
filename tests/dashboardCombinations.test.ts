@@ -103,7 +103,7 @@ describe('Dashboard UI: Combination Matrix, Theme, Class Filters, Cache, Retry, 
     };
 
     const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), 'http://localhost');
       const fromCity = url.searchParams.get('from_city');
       const toCity = url.searchParams.get('to_city');
       if (fromCity === 'Dhaka' && toCity === 'Khulna') {
@@ -272,7 +272,7 @@ describe('Dashboard UI: Combination Matrix, Theme, Class Filters, Cache, Retry, 
     let attempt429 = 0;
 
     const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), 'http://localhost');
       const authHeader = new Headers(init?.headers).get('Authorization');
 
       if (authHeader === 'Bearer expired-mid-scan-token') {

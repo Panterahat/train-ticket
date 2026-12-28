@@ -169,7 +169,7 @@ describe('MatrixApiQueue: Concurrency Cap, 60s Cache, Exponential Backoff & 401/
     expect(queue.getCacheSize()).toBe(0);
 
     const schemaBFetch = vi.fn<typeof fetch>().mockImplementation(async (input) => {
-      const reqUrl = new URL(String(input));
+      const reqUrl = new URL(String(input), 'http://localhost');
       const cls = reqUrl.searchParams.get('seat_class') ?? 'S_CHAIR';
       return makeJsonResponse({
         trains: [
@@ -226,7 +226,7 @@ describe('MatrixApiQueue: Concurrency Cap, 60s Cache, Exponential Backoff & 401/
     const callCounts = new Map<string, number>();
 
     const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), 'http://localhost');
       const route = `${url.searchParams.get('from_city')}->${url.searchParams.get('to_city')}`;
       const attempt = (callCounts.get(route) ?? 0) + 1;
       callCounts.set(route, attempt);
@@ -353,7 +353,7 @@ describe('MatrixApiQueue: Concurrency Cap, 60s Cache, Exponential Backoff & 401/
     const pairs = generateForwardRoutePairs(['Dhaka', 'Bhanga', 'Faridpur', 'Rajbari', 'Poradaha']); // 10 pairs -> 4 batches
 
     const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (input) => {
-      const url = new URL(String(input));
+      const url = new URL(String(input), 'http://localhost');
       if (url.searchParams.get('to_city') === 'Faridpur') {
         return makeJsonResponse({ message: 'Unauthorized' }, 401);
       }
