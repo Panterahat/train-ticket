@@ -158,23 +158,37 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
 
     expect(formatSessionReasonMessage('OK')).toContain('valid');
     expect(formatSessionReasonMessage('EXPIRED_TOKEN')).toContain('expired');
+    expect(formatSessionReasonMessage('MISSING_DEVICE_HEADERS')).toContain('x-device-key');
+    expect(formatSessionReasonMessage('MISSING_TOKEN')).toContain('Paste');
+    expect(formatSessionReasonMessage('SCRIPT_ERROR')).toContain('storage');
     expect(formatSessionReasonMessage('NO_TAB')).toContain('No saved session');
 
-    // Toggle password visibility
+    // Toggle password visibility (both directions)
     const tokenInput = document.getElementById('session-token-input') as HTMLInputElement;
     const toggleBtn = document.getElementById('session-toggle-token')!;
     expect(tokenInput.type).toBe('password');
     toggleBtn.click();
     expect(tokenInput.type).toBe('text');
+    toggleBtn.click();
+    expect(tokenInput.type).toBe('password');
 
-    // Copy helper snippet
+    // Open official site button inside modal
+    const openSiteButton = Array.from(host.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Open Site'),
+    );
+    openSiteButton?.click();
+    expect(onOpenOfficialSite).toHaveBeenCalledTimes(1);
+
+    // Copy helper snippet (success path)
     document.getElementById('session-copy-snippet')!.click();
     await vi.waitFor(() => {
       expect(clipboardWriteText).toHaveBeenCalledWith(ETICKET_CONSOLE_SNIPPET);
     });
 
-    // Quick-paste incomplete JSON -> submit shows inline validation error
+    // Quick-paste non-JSON / incomplete JSON -> submit shows inline validation error
     const pasteArea = document.getElementById('session-quick-paste') as HTMLTextAreaElement;
+    pasteArea.value = 'not-json';
+    pasteArea.dispatchEvent(new Event('input'));
     pasteArea.value = '{"token":"tok-only"}';
     pasteArea.dispatchEvent(new Event('input'));
     expect(tokenInput.value).toBe('tok-only');
@@ -195,21 +209,59 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
     expect(host.textContent).toBe('');
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    // Re-open and test clear + Escape close
+    // Re-open with failing clipboard and draft -> test clear, Escape, and backdrop close
+    const failingClipboard = vi.fn().mockRejectedValue(new Error('denied'));
     renderSessionModal({
       host,
       currentStatus: {
         connected: true,
-        session: { token: 'tok-ok', deviceKey: 'dk-ok', deviceId: 'di-ok', expiresAt: NOW + 60_000 },
+        session: {
+          token: 'tok-ok',
+          deviceKey: 'dk-ok',
+          deviceId: 'di-ok',
+          expiresAt: NOW + 60_000,
+        },
         reason: 'OK',
       },
+      currentDraft: { token: 'tok-draft', deviceKey: 'dk-draft', deviceId: 'di-draft' },
+      clipboardWriteText: failingClipboard,
+      onOpenOfficialSite,
+      onSave,
+      onClear,
+    });
+    expect((document.getElementById('session-token-input') as HTMLInputElement).value).toBe(
+      'tok-draft',
+    );
+    document.getElementById('session-copy-snippet')!.click();
+    await vi.waitFor(() => {
+      expect(document.getElementById('session-copy-snippet')?.textContent).toBe('Copy failed');
+    });
+    document.getElementById('session-clear-btn')!.click();
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toBe('');
+
+    // Escape key closes modal
+    renderSessionModal({
+      host,
+      currentStatus: { connected: false, session: null, reason: 'MISSING_TOKEN' },
       clipboardWriteText,
       onOpenOfficialSite,
       onSave,
       onClear,
     });
-    document.getElementById('session-clear-btn')!.click();
-    expect(onClear).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(host.textContent).toBe('');
+
+    // Backdrop click closes modal
+    renderSessionModal({
+      host,
+      currentStatus: { connected: false, session: null, reason: 'MISSING_TOKEN' },
+      clipboardWriteText,
+      onOpenOfficialSite,
+      onSave,
+      onClear,
+    });
+    document.getElementById('session-modal-backdrop')!.click();
     expect(host.textContent).toBe('');
   });
 

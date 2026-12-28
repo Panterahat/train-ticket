@@ -156,6 +156,12 @@ describe('Dashboard UI: Combination Matrix, Theme, Class Filters, Cache, Retry, 
     document.getElementById('dashboard-open-official')!.click();
     expect(openOfficialSite).toHaveBeenCalledTimes(2);
 
+    // Clicking Connect Session opens the local session modal and closes cleanly
+    document.getElementById('dashboard-auth-connect')!.click();
+    expect(document.getElementById('session-modal-backdrop')).not.toBeNull();
+    document.getElementById('session-modal-close')!.click();
+    expect(document.getElementById('session-modal-backdrop')).toBeNull();
+
     // 4. Invalid date validation guard
     const dateInput = document.getElementById('dashboard-date-input') as HTMLInputElement;
     dateInput.value = 'invalid-date';
