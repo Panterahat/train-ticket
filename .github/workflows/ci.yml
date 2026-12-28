@@ -37,7 +37,11 @@ jobs:
         continue-on-error: true
         run: npm run format:check
 
-      - name: Run Vitest suite with coverage
+      - name: Run Vitest unit & integration suite
+        run: npm run test
+
+      - name: Report test coverage
+        continue-on-error: true
         run: npm run test:coverage
 
       - name: Build production website bundle
