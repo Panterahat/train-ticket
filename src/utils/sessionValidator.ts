@@ -116,7 +116,23 @@ export function readSessionFromStorage(
 
   try {
     const rawToken = readFirstMatchingKey(storage, SESSION_STORAGE_KEYS.tokenCandidates);
+    const deviceKey = readFirstMatchingKey(storage, SESSION_STORAGE_KEYS.deviceKeyCandidates);
+    const deviceId = readFirstMatchingKey(storage, SESSION_STORAGE_KEYS.deviceIdCandidates);
+
     if (!rawToken) {
+      if (deviceKey && deviceId) {
+        return {
+          connected: true,
+          session: {
+            token: '',
+            deviceKey,
+            deviceId,
+            expiresAt: null,
+            isGuest: true,
+          },
+          reason: 'GUEST_MODE',
+        };
+      }
       return {
         connected: false,
         session: null,
@@ -126,6 +142,19 @@ export function readSessionFromStorage(
 
     const normalizedToken = rawToken.replace(/^Bearer(?:\s+|$)/i, '').trim();
     if (!normalizedToken) {
+      if (deviceKey && deviceId) {
+        return {
+          connected: true,
+          session: {
+            token: '',
+            deviceKey,
+            deviceId,
+            expiresAt: null,
+            isGuest: true,
+          },
+          reason: 'GUEST_MODE',
+        };
+      }
       return {
         connected: false,
         session: null,
@@ -135,15 +164,25 @@ export function readSessionFromStorage(
 
     const expiresAt = parseJwtExpiryMs(normalizedToken);
     if (expiresAt !== null && expiresAt <= nowMs) {
+      if (deviceKey && deviceId) {
+        return {
+          connected: true,
+          session: {
+            token: '',
+            deviceKey,
+            deviceId,
+            expiresAt: null,
+            isGuest: true,
+          },
+          reason: 'GUEST_MODE',
+        };
+      }
       return {
         connected: false,
         session: null,
         reason: 'EXPIRED_TOKEN',
       };
     }
-
-    const deviceKey = readFirstMatchingKey(storage, SESSION_STORAGE_KEYS.deviceKeyCandidates);
-    const deviceId = readFirstMatchingKey(storage, SESSION_STORAGE_KEYS.deviceIdCandidates);
 
     if (!deviceKey || !deviceId) {
       return {
@@ -160,6 +199,7 @@ export function readSessionFromStorage(
         deviceKey,
         deviceId,
         expiresAt,
+        isGuest: false,
       },
       reason: 'OK',
     };

@@ -6,8 +6,11 @@ import {
   type SessionHeaderDraft,
   type WebSessionStorageAdapter,
   clearWebSession,
+  consumeUrlHashSession,
+  generateBookmarkletCode,
   getStoredWebSession,
   getStoredWebSessionDraft,
+  parseHashSessionPayload,
   parseSessionJsonDraft,
   saveWebSession,
 } from '../src/utils/webSessionStore';
@@ -65,13 +68,61 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
     });
   });
 
+  it('generates bookmarklet code and parses session payloads from URL hash fragments', () => {
+    const code = generateBookmarkletCode('https://trsin.raverahat.com/');
+    expect(code).startsWith('javascript:');
+    expect(code).toContain('eticket.railway.gov.bd');
+    expect(code).toContain('https://trsin.raverahat.com/');
+
+    expect(parseHashSessionPayload('')).toBeNull();
+    expect(parseHashSessionPayload('#invalid')).toBeNull();
+    expect(parseHashSessionPayload('#session=not-json')).toBeNull();
+
+    const plain = '#session={"token":"tok-p","deviceKey":"dk-p","deviceId":"di-p"}';
+    expect(parseHashSessionPayload(plain)).toEqual({
+      token: 'tok-p',
+      deviceKey: 'dk-p',
+      deviceId: 'di-p',
+    });
+
+    const encoded = `#session=${encodeURIComponent(
+      JSON.stringify({ token: 'tok-e', deviceKey: 'dk-e', deviceId: 'di-e' }),
+    )}`;
+    expect(parseHashSessionPayload(encoded)).toEqual({
+      token: 'tok-e',
+      deviceKey: 'dk-e',
+      deviceId: 'di-e',
+    });
+  });
+
+  it('consumes session from URL hash, saves it to storage, and clears URL hash bar', () => {
+    const storage = createMemoryStorage();
+    const validJwt = makeMockJwt({ exp: Math.floor((NOW + 600_000) / 1000) });
+    const onClearHash = vi.fn();
+
+    const invalidRes = consumeUrlHashSession('#session=invalid', storage, NOW, onClearHash);
+    expect(invalidRes.imported).toBe(false);
+    expect(onClearHash).not.toHaveBeenCalled();
+
+    const validHash = `#session=${encodeURIComponent(
+      JSON.stringify({ token: validJwt, deviceKey: 'dk-hash', deviceId: 'di-hash' }),
+    )}`;
+    const validRes = consumeUrlHashSession(validHash, storage, NOW, onClearHash);
+    expect(validRes.imported).toBe(true);
+    expect(validRes.status.connected).toBe(true);
+    expect(validRes.status.session?.token).toBe(validJwt);
+    expect(onClearHash).toHaveBeenCalledTimes(1);
+
+    expect(getStoredWebSession(storage, NOW).connected).toBe(true);
+  });
+
   it('saves, validates, reads, and clears local web session safely', () => {
     const storage = createMemoryStorage();
     const validJwt = makeMockJwt({ exp: Math.floor((NOW + 600_000) / 1000) });
     const expiredJwt = makeMockJwt({ exp: Math.floor((NOW - 1_000) / 1000) });
 
-    expect(getStoredWebSession(null, NOW).reason).toBe('SCRIPT_ERROR');
-    expect(getStoredWebSession(storage, NOW).reason).toBe('MISSING_TOKEN');
+    expect(getStoredWebSession(null, NOW).reason).toBe('GUEST_MODE');
+    expect(getStoredWebSession(storage, NOW).reason).toBe('GUEST_MODE');
     expect(getStoredWebSessionDraft(null)).toBeNull();
     expect(getStoredWebSessionDraft(storage)).toBeNull();
 
@@ -80,8 +131,7 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
       storage,
       NOW,
     );
-    expect(expiredRes.connected).toBe(false);
-    expect(expiredRes.reason).toBe('EXPIRED_TOKEN');
+    expect(expiredRes.reason).toBe('GUEST_MODE');
     expect(storage.data.size).toBe(0);
 
     const saved = saveWebSession(
@@ -100,7 +150,7 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
     expect(getStoredWebSession(storage, NOW).connected).toBe(true);
 
     clearWebSession(storage);
-    expect(getStoredWebSession(storage, NOW).reason).toBe('MISSING_TOKEN');
+    expect(getStoredWebSession(storage, NOW).reason).toBe('GUEST_MODE');
 
     const brokenStorage: WebSessionStorageAdapter = {
       getItem: () => {
@@ -162,6 +212,19 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
     expect(formatSessionReasonMessage('MISSING_TOKEN')).toContain('Paste');
     expect(formatSessionReasonMessage('SCRIPT_ERROR')).toContain('storage');
     expect(formatSessionReasonMessage('NO_TAB')).toContain('No saved session');
+
+    // 1-Click Bookmarklet elements rendering & copy
+    const bookmarkletLink = document.getElementById(
+      'session-bookmarklet-link',
+    ) as HTMLAnchorElement;
+    expect(bookmarkletLink.href).startsWith('javascript:');
+    bookmarkletLink.click();
+
+    const copyBookmarkletBtn = document.getElementById('session-copy-bookmarklet')!;
+    copyBookmarkletBtn.click();
+    await vi.waitFor(() => {
+      expect(clipboardWriteText).toHaveBeenCalledWith(expect.stringStartingWith('javascript:'));
+    });
 
     // Toggle password visibility (both directions)
     const tokenInput = document.getElementById('session-token-input') as HTMLInputElement;

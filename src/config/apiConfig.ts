@@ -43,6 +43,8 @@ export const UI_STORAGE_KEYS = Object.freeze({
   theme: 'bd_rail_matrix_theme',
   selectedTrainId: 'bd_rail_matrix_train_id',
   selectedClass: 'bd_rail_matrix_seat_class',
+  dashboardMode: 'bd_rail_matrix_mode',
+  pairCache: 'bd_rail_matrix_pair_cache_v1',
   session: 'bd_rail_matrix_session',
 });
 
@@ -54,6 +56,7 @@ export const API_QUEUE_CONFIG = Object.freeze({
   batchSize: 1,
   batchDelayMs: 1_100,
   cacheTtlMs: 60_000,
+  persistentCacheTtlMs: 15 * 60_000,
   requestTimeoutMs: 12_000,
   maxRetries: 3,
   initialRetryDelayMs: 2_500,
@@ -185,24 +188,27 @@ export function buildOfficialBookingUrl(params?: Partial<SearchTripsQueryParams>
 }
 
 export function buildAuthHeaders(session: RailSession): Record<string, string> {
-  const rawToken = session.token.trim();
   const deviceKey = session.deviceKey.trim();
   const deviceId = session.deviceId.trim();
 
-  if (!rawToken || !deviceKey || !deviceId) {
+  if (!deviceKey || !deviceId) {
     throw new Error(
-      'Incomplete rail session headers: token, x-device-key, and x-device-id are required.',
+      'Incomplete rail session headers: x-device-key and x-device-id are required.',
     );
   }
 
-  const bearerToken = /^Bearer\s+/i.test(rawToken)
-    ? `Bearer ${rawToken.replace(/^Bearer\s+/i, '').trim()}`
-    : `Bearer ${rawToken}`;
-
-  return {
-    [API_HEADER_KEYS.authorization]: bearerToken,
+  const headers: Record<string, string> = {
     [API_HEADER_KEYS.deviceKey]: deviceKey,
     [API_HEADER_KEYS.deviceId]: deviceId,
     [API_HEADER_KEYS.accept]: 'application/json',
   };
+
+  const rawToken = session.token.trim();
+  if (rawToken) {
+    headers[API_HEADER_KEYS.authorization] = /^Bearer\s+/i.test(rawToken)
+      ? `Bearer ${rawToken.replace(/^Bearer\s+/i, '').trim()}`
+      : `Bearer ${rawToken}`;
+  }
+
+  return headers;
 }

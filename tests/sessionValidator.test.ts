@@ -94,7 +94,7 @@ describe('Session Validator', () => {
         }),
         NOW,
       ).reason,
-    ).toBe('EXPIRED_TOKEN');
+    ).toBe('GUEST_MODE');
 
     const validJwt = makeMockJwt({ exp: Math.floor((NOW + 60_000) / 1000) });
     expect(

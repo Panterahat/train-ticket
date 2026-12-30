@@ -3,6 +3,7 @@ import type { SessionFailureReason, SessionStatusResponse } from '../types/rail'
 import {
   ETICKET_CONSOLE_SNIPPET,
   type SessionHeaderDraft,
+  generateBookmarkletCode,
   parseSessionJsonDraft,
 } from '../utils/webSessionStore';
 import { createEl } from './dom';
@@ -21,7 +22,9 @@ export interface SessionModalContext {
 export function formatSessionReasonMessage(reason: SessionFailureReason): string {
   switch (reason) {
     case 'OK':
-      return 'Session headers are valid and ready to scan.';
+      return 'Official account session connected and ready.';
+    case 'GUEST_MODE':
+      return 'Guest Mode active. Searching seat matrices freely without signing in!';
     case 'EXPIRED_TOKEN':
       return 'This JWT token is expired. Log in again on eticket.railway.gov.bd and copy a fresh session.';
     case 'MISSING_DEVICE_HEADERS':
@@ -124,6 +127,83 @@ export function renderSessionModal(context: SessionModalContext): () => void {
       : '';
   statusBox.textContent = `${formatSessionReasonMessage(currentStatus.reason)}${expiryNote}`;
 
+  // 1-Click Bookmarklet Card
+  const bookmarkletCard = createEl(
+    doc,
+    'div',
+    'mt-4 rounded-xl border border-emerald-500/35 bg-emerald-500/8 dark:bg-emerald-500/10 p-3.5 text-xs',
+  );
+
+  const bookmarkletTop = createEl(doc, 'div', 'flex flex-wrap items-center justify-between gap-2');
+  bookmarkletTop.appendChild(
+    createEl(
+      doc,
+      'span',
+      'font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5',
+      '⚡ 1-Click Bookmarklet (No DevTools F12 Required!)',
+    ),
+  );
+
+  const bookmarkletCode = generateBookmarkletCode(
+    typeof globalThis.location?.href === 'string'
+      ? globalThis.location.href.split('#')[0]
+      : 'https://trsin.raverahat.com/',
+  );
+
+  const bookmarkletActions = createEl(doc, 'div', 'flex items-center gap-1.5');
+
+  const bookmarkletLink = createEl(
+    doc,
+    'a',
+    'rm-btn-primary py-1 px-2.5 text-xs inline-flex items-center gap-1 font-semibold cursor-grab',
+    '🚆 Sync BD Rail Session',
+  ) as HTMLAnchorElement;
+  bookmarkletLink.href = bookmarkletCode;
+  bookmarkletLink.id = 'session-bookmarklet-link';
+  bookmarkletLink.title = 'Drag this button to your browser bookmarks bar!';
+  bookmarkletLink.setAttribute('aria-label', '1-Click Bookmarklet link for syncing session');
+  bookmarkletLink.addEventListener('click', (event) => {
+    if (globalThis.location?.hostname !== 'eticket.railway.gov.bd') {
+      event.preventDefault();
+      alert(
+        'To use this 1-click sync:\n\n1. Drag this "🚆 Sync BD Rail Session" button to your Bookmarks Bar (or copy code below).\n2. Open eticket.railway.gov.bd and sign in.\n3. Click the bookmark in your browser bookmarks bar to sync your session here instantly!',
+      );
+    }
+  });
+
+  const copyBookmarkletBtn = createEl(
+    doc,
+    'button',
+    'rm-btn-secondary py-1 px-2.5',
+    '⧉ Copy Bookmarklet Code',
+  );
+  copyBookmarkletBtn.type = 'button';
+  copyBookmarkletBtn.id = 'session-copy-bookmarklet';
+  copyBookmarkletBtn.addEventListener('click', () => {
+    void clipboardWriteText(bookmarkletCode)
+      .then(() => {
+        copyBookmarkletBtn.textContent = '✓ Bookmarklet Copied!';
+        setTimeout(() => {
+          copyBookmarkletBtn.textContent = '⧉ Copy Bookmarklet Code';
+        }, 1500);
+      })
+      .catch(() => {
+        copyBookmarkletBtn.textContent = 'Copy failed';
+      });
+  });
+
+  bookmarkletActions.append(bookmarkletLink, copyBookmarkletBtn);
+  bookmarkletTop.appendChild(bookmarkletActions);
+
+  const bookmarkletInstructions = createEl(
+    doc,
+    'p',
+    'mt-2 text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300',
+    'Drag the button to your Bookmarks Bar. When logged in on eticket.railway.gov.bd, click the bookmark once — it extracts your token, x-device-key, and x-device-id and redirects back here securely via URL hash (#session=...) without sending headers to any server.',
+  );
+
+  bookmarkletCard.append(bookmarkletTop, bookmarkletInstructions);
+
   // Quick-Paste Helper
   const helperCard = createEl(
     doc,
@@ -136,7 +216,7 @@ export function renderSessionModal(context: SessionModalContext): () => void {
       doc,
       'span',
       'font-semibold text-slate-700 dark:text-slate-200',
-      'Quick Copy from eticket.railway.gov.bd DevTools Console',
+      'Manual Copy from eticket.railway.gov.bd DevTools Console',
     ),
   );
   const helperButtons = createEl(doc, 'div', 'flex items-center gap-1.5');
@@ -307,7 +387,7 @@ export function renderSessionModal(context: SessionModalContext): () => void {
     closeModal();
   });
 
-  panel.append(header, statusBox, helperCard, form);
+  panel.append(header, statusBox, bookmarkletCard, helperCard, form);
   backdrop.appendChild(panel);
   host.appendChild(backdrop);
 

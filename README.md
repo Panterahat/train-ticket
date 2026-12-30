@@ -32,7 +32,7 @@ Ultra-lightweight, zero-framework, open-source **web app** for inspecting live B
    - `api/shohoz.php`
    - `assets/`
    - `icons/`
-6. Open your domain over **HTTPS** (`https://yourdomain.com/`), click **Disconnected - Set Session**, copy the DevTools helper snippet, run it on your logged-in `https://eticket.railway.gov.bd/` tab (`F12` → Console), and paste the copied JSON back into the modal.
+6. Open your domain over **HTTPS** (`https://yourdomain.com/`), click **Disconnected - Set Session**, and connect your session via **1-Click Bookmarklet** (drag the `Sync BD Rail Session` button to your bookmarks bar and click it while logged in on `eticket.railway.gov.bd`) or using the DevTools helper snippet.
 
 > **Notes for SiteGround**
 > - Make sure PHP cURL is enabled (enabled by default on SiteGround) and PHP is **8.0+**.

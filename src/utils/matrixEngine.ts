@@ -2,6 +2,7 @@ import { API_QUEUE_CONFIG, isSeatClass } from '../config/apiConfig';
 import type {
   AvailabilityTier,
   ClassAvailability,
+  LiveTripSummary,
   RouteCellResult,
   RoutePair,
   SeatClass,
@@ -146,6 +147,186 @@ export interface ParseTripsOptions {
   fetchedAt?: number;
 }
 
+function extractTrainSeatClasses(
+  train: Record<string, unknown>,
+): Partial<Record<SeatClass, ClassAvailability>> {
+  const byClass: Partial<Record<SeatClass, ClassAvailability>> = {};
+
+  // Schema A: nested seat_types[] array from Shohoz search-trips-v2
+  if (Array.isArray(train.seat_types)) {
+    for (const rawSeatType of train.seat_types) {
+      if (typeof rawSeatType !== 'object' || rawSeatType === null) {
+        continue;
+      }
+      const entry = rawSeatType as Record<string, unknown>;
+      const classCode = entry.type ?? entry.seat_class;
+      if (!isSeatClass(classCode)) {
+        continue;
+      }
+
+      const counts =
+        typeof entry.seat_counts === 'object' && entry.seat_counts !== null
+          ? (entry.seat_counts as Record<string, unknown>)
+          : null;
+      const onlineSeats = Math.floor(
+        clampNonNegativeNumber(counts ? counts.online : entry.online_seat),
+      );
+      const offlineSeats = Math.floor(
+        clampNonNegativeNumber(counts ? counts.offline : entry.offline_seat),
+      );
+      const explicitTotal =
+        entry.total_seat_available !== undefined
+          ? Math.floor(clampNonNegativeNumber(entry.total_seat_available))
+          : onlineSeats + offlineSeats;
+      const baseFare = clampNonNegativeNumber(entry.fare);
+      const vatAmount = clampNonNegativeNumber(entry.vat_amount);
+
+      byClass[classCode] = {
+        seatClass: classCode,
+        seats: explicitTotal,
+        onlineSeats: counts ? onlineSeats : explicitTotal,
+        offlineSeats,
+        fare: Math.round(baseFare + vatAmount),
+        vatAmount: Math.round(vatAmount),
+      };
+    }
+  }
+
+  // Schema B: flat train entry per seat_class
+  if (isSeatClass(train.seat_class)) {
+    const seatClass = train.seat_class;
+    const totalSeats = Math.floor(clampNonNegativeNumber(train.total_seat_available));
+    const baseFare = clampNonNegativeNumber(train.fare);
+    const vatAmount = clampNonNegativeNumber(train.vat_amount);
+
+    byClass[seatClass] = {
+      seatClass,
+      seats: totalSeats,
+      onlineSeats: totalSeats,
+      offlineSeats: 0,
+      fare: Math.round(baseFare + vatAmount),
+      vatAmount: Math.round(vatAmount),
+    };
+  }
+
+  return byClass;
+}
+
+function extractTrainNumberFromRecord(record: Record<string, unknown>): string | null {
+  const directCodes = [record.train_model, record.train_code, record.train_number];
+  for (const code of directCodes) {
+    if (typeof code === 'string' || typeof code === 'number') {
+      const cleaned = String(code).trim();
+      if (cleaned) {
+        return cleaned;
+      }
+    }
+  }
+
+  const labelCandidates = [record.trip_number, record.train_name];
+  for (const label of labelCandidates) {
+    if (typeof label !== 'string') continue;
+    const parenMatch = /\((\d{2,5})\)/.exec(label);
+    if (parenMatch?.[1]) {
+      return parenMatch[1];
+    }
+    const wordMatches = [...label.matchAll(/\b(\d{2,5})\b/g)];
+    const lastMatch = wordMatches[wordMatches.length - 1];
+    if (lastMatch?.[1]) {
+      return lastMatch[1];
+    }
+  }
+
+  return null;
+}
+
+function extractTrainNameFromRecord(
+  record: Record<string, unknown>,
+  trainNumber: string,
+): string {
+  const rawLabel =
+    typeof record.trip_number === 'string' && record.trip_number.trim()
+      ? record.trip_number.trim()
+      : typeof record.train_name === 'string' && record.train_name.trim()
+        ? record.train_name.trim()
+        : '';
+
+  if (!rawLabel) {
+    return `Train ${trainNumber}`;
+  }
+
+  const cleaned = rawLabel.replace(/\s*\(\d{2,5}\)\s*$/, '').trim();
+  return cleaned || rawLabel;
+}
+
+function optionalStringField(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+export function parseAllTrainsFromShohozPayload(payload: unknown): LiveTripSummary[] {
+  const trains = extractTrainsArray(payload);
+  const byNumber = new Map<string, LiveTripSummary>();
+
+  for (const train of trains) {
+    const trainNumber = extractTrainNumberFromRecord(train);
+    if (!trainNumber) {
+      continue;
+    }
+
+    const classes = extractTrainSeatClasses(train);
+    const existing = byNumber.get(trainNumber);
+    if (existing) {
+      existing.byClass = {
+        ...existing.byClass,
+        ...classes,
+      };
+      if (!existing.departureDateTime) {
+        existing.departureDateTime = optionalStringField(train.departure_date_time);
+      }
+      if (!existing.arrivalDateTime) {
+        existing.arrivalDateTime = optionalStringField(train.arrival_date_time);
+      }
+      if (!existing.travelTime) {
+        existing.travelTime = optionalStringField(train.travel_time);
+      }
+      continue;
+    }
+
+    const departureDateTime = optionalStringField(train.departure_date_time);
+    const arrivalDateTime = optionalStringField(train.arrival_date_time);
+    const travelTime = optionalStringField(train.travel_time);
+
+    byNumber.set(trainNumber, {
+      trainNumber,
+      trainName: extractTrainNameFromRecord(train, trainNumber),
+      ...(departureDateTime ? { departureDateTime } : {}),
+      ...(arrivalDateTime ? { arrivalDateTime } : {}),
+      ...(travelTime ? { travelTime } : {}),
+      byClass: classes,
+    });
+  }
+
+  return [...byNumber.values()];
+}
+
+export function mergeTripsByClass(
+  trips: readonly LiveTripSummary[],
+  targetTrainNumber: string,
+): Partial<Record<SeatClass, ClassAvailability>> {
+  const cleanTarget = targetTrainNumber.trim();
+  const byClass: Partial<Record<SeatClass, ClassAvailability>> = {};
+
+  for (const trip of trips) {
+    if (trip.trainNumber === cleanTarget) {
+      Object.assign(byClass, trip.byClass);
+    }
+  }
+
+  return byClass;
+}
+
 export function parseShohozTripsPayload(options: ParseTripsOptions): RouteCellResult {
   const {
     payload,
@@ -165,62 +346,7 @@ export function parseShohozTripsPayload(options: ParseTripsOptions): RouteCellRe
       continue;
     }
 
-    // Schema A: nested seat_types[] array from Shohoz search-trips-v2
-    if (Array.isArray(train.seat_types)) {
-      for (const rawSeatType of train.seat_types) {
-        if (typeof rawSeatType !== 'object' || rawSeatType === null) {
-          continue;
-        }
-        const entry = rawSeatType as Record<string, unknown>;
-        const classCode = entry.type ?? entry.seat_class;
-        if (!isSeatClass(classCode)) {
-          continue;
-        }
-
-        const counts =
-          typeof entry.seat_counts === 'object' && entry.seat_counts !== null
-            ? (entry.seat_counts as Record<string, unknown>)
-            : null;
-        const onlineSeats = Math.floor(
-          clampNonNegativeNumber(counts ? counts.online : entry.online_seat),
-        );
-        const offlineSeats = Math.floor(
-          clampNonNegativeNumber(counts ? counts.offline : entry.offline_seat),
-        );
-        const explicitTotal =
-          entry.total_seat_available !== undefined
-            ? Math.floor(clampNonNegativeNumber(entry.total_seat_available))
-            : onlineSeats + offlineSeats;
-        const baseFare = clampNonNegativeNumber(entry.fare);
-        const vatAmount = clampNonNegativeNumber(entry.vat_amount);
-
-        byClass[classCode] = {
-          seatClass: classCode,
-          seats: explicitTotal,
-          onlineSeats: counts ? onlineSeats : explicitTotal,
-          offlineSeats,
-          fare: Math.round(baseFare + vatAmount),
-          vatAmount: Math.round(vatAmount),
-        };
-      }
-    }
-
-    // Schema B: flat train entry per seat_class
-    if (isSeatClass(train.seat_class)) {
-      const seatClass = train.seat_class;
-      const totalSeats = Math.floor(clampNonNegativeNumber(train.total_seat_available));
-      const baseFare = clampNonNegativeNumber(train.fare);
-      const vatAmount = clampNonNegativeNumber(train.vat_amount);
-
-      byClass[seatClass] = {
-        seatClass,
-        seats: totalSeats,
-        onlineSeats: totalSeats,
-        offlineSeats: 0,
-        fare: Math.round(baseFare + vatAmount),
-        vatAmount: Math.round(vatAmount),
-      };
-    }
+    Object.assign(byClass, extractTrainSeatClasses(train));
   }
 
   return {

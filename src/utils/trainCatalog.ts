@@ -55,6 +55,60 @@ export function searchTrains(
   });
 }
 
+export function getAllUniqueStations(
+  catalog: readonly TrainDefinition[] = TRAINS_CATALOG,
+): string[] {
+  const seen = new Set<string>();
+  const stations: string[] = [];
+
+  for (const train of catalog) {
+    for (const station of train.stations) {
+      const trimmed = station.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      stations.push(trimmed);
+    }
+  }
+
+  return stations.sort((a, b) => formatStationLabel(a).localeCompare(formatStationLabel(b)));
+}
+
+export function sliceStationsBetween(
+  stations: readonly string[],
+  origin: string,
+  destination: string,
+): string[] {
+  const originLower = origin.trim().toLowerCase();
+  const destLower = destination.trim().toLowerCase();
+  if (!originLower || !destLower || originLower === destLower) {
+    return [];
+  }
+
+  const originIdx = stations.findIndex((s) => s.trim().toLowerCase() === originLower);
+  const destIdx = stations.findIndex((s) => s.trim().toLowerCase() === destLower);
+  if (originIdx < 0 || destIdx <= originIdx) {
+    return [];
+  }
+
+  return stations.slice(originIdx, destIdx + 1);
+}
+
+export function findTrainsBetweenStations(
+  origin: string,
+  destination: string,
+  catalog: readonly TrainDefinition[] = TRAINS_CATALOG,
+): TrainDefinition[] {
+  const originLower = origin.trim().toLowerCase();
+  const destLower = destination.trim().toLowerCase();
+  if (!originLower || !destLower || originLower === destLower) {
+    return [];
+  }
+
+  return catalog.filter((train) => sliceStationsBetween(train.stations, origin, destination).length >= 2);
+}
+
 export interface TrainValidationResult {
   valid: boolean;
   errors: string[];

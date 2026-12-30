@@ -46,15 +46,22 @@ about:debugging#/runtime/this-firefox
 
 ### Usage
 
-1. Open [https://eticket.railway.gov.bd/](https://eticket.railway.gov.bd/) and sign in to your account. Keep the tab open.
-2. Click the **BD Rail Matrix** icon in the browser toolbar, confirm **Connected**, and click **Open Matrix Dashboard**.
-3. Select a train. Station routes and running days sync automatically from the live API.
-4. Choose **From** and **To** stations to scan only the required corridor and reduce API calls.
-5. Open the date picker and choose a valid date within the **10-day advance booking window**. Off days are marked `OFF` and disabled.
-6. Click **Scan Matrix**. Requests are sent sequentially with safe pacing to avoid rate limits.
-7. Switch between available seat classes using the filter pills (cached results update immediately without extra requests).
-8. Click any forward route cell to inspect 2-leg split-ticket options and direct booking links on `eticket.railway.gov.bd`.
-9. Use **Export CSV** or **Copy Matrix** to save or share the table.
+1. Open **BD Rail Matrix** dashboard. It runs in **Guest Mode (No Sign-In Required)** by default!
+2. Select a train. Station routes and running days sync automatically from the live API.
+3. Choose **From** and **To** stations to scan only the required corridor and reduce API calls.
+4. Open the date picker and choose a valid date within the **10-day advance booking window**. Off days are marked `OFF` and disabled.
+5. Click **Scan Matrix**. Requests are sent sequentially with safe pacing to avoid rate limits.
+6. Switch between available seat classes using the filter pills (cached results update immediately without extra requests).
+7. Click any forward route cell to inspect 2-leg split-ticket options and direct booking links on `eticket.railway.gov.bd`.
+8. Use **Export CSV** or **Copy Matrix** to save or share the table.
+
+### Optional: Connect Official Account Session (1-Click Bookmarklet)
+
+If you wish to attach your official account headers, click **Connected / Set Session**:
+1. Drag the **⚡ 🚆 Sync BD Rail Session** button to your browser's Bookmarks Bar (or copy code).
+2. Open [https://eticket.railway.gov.bd/](https://eticket.railway.gov.bd/) and sign in.
+3. Click the saved **Sync BD Rail Session** bookmark in your browser bookmarks bar once.
+4. If your official account session ever expires, BD Rail Matrix automatically transitions back to **Guest Mode** seamlessly without interrupting your matrix scan!
 
 ### Matrix Cell Legend
 
@@ -81,17 +88,31 @@ about:debugging#/runtime/this-firefox
    - `about:debugging#/runtime/this-firefox` ওপেন করুন।
    - **Load Temporary Add-on...** ক্লিক করে `bd-rail-matrix-firefox-v0.0.1.zip` (বা `dist-firefox/manifest.json`) সিলেক্ট করুন।
 
+### সেশন কানেক্ট করার উপায় (১-ক্লিক বুকমার্কলেট বা ডেভটুলস)
+
+#### পদ্ধতি ১: ১-ক্লিক বুকমার্কলেট (সহজ — F12 ডেভটুলস লাগবে না!)
+১. **BD Rail Matrix** ওয়েবাসাইটে **Disconnected - Set Session** বাটনে ক্লিক করুন।
+২. **⚡ 🚆 Sync BD Rail Session** বাটনটি টেনে আপনার ব্রাউজারের বুকমার্কবারে সেভ করুন (অথবা **Copy Bookmarklet Code** বাটনে ক্লিক করে বুকমার্ক তৈরি করুন)।
+৩. [https://eticket.railway.gov.bd/](https://eticket.railway.gov.bd/) ওয়েবসাইটে গিয়ে আপনার অ্যাকাউন্টে লগইন করুন।
+৪. ব্রাউজারের বুকমার্কবার থেকে সেভ করা **Sync BD Rail Session** বুকমার্কে ১-ক্লিক করুন।
+৫. আপনার সেশন নিরাপদ URL হ্যাশ (`#session=...`) এর মাধ্যমে মাত্র ১ ক্লিকে BD Rail Matrix এ কানেক্ট হয়ে যাবে!
+
+#### পদ্ধতি ২: ম্যানুয়াল ডেভটুলস কনসোল কোড
+১. [https://eticket.railway.gov.bd/](https://eticket.railway.gov.bd/) ওপেন করে লগইন করুন।
+২. BD Rail Matrix সেশন মোডাল থেকে **Copy Helper Snippet** এ ক্লিক করুন।
+৩. `eticket.railway.gov.bd` ট্যাবে `F12` চেপে Console এ পেস্ট করে Enter চাপুন।
+৪. কপি হওয়া JSON আউটপুটটি BD Rail Matrix এর কুইক-পেস্ট বক্সে পেস্ট করুন।
+
 ### ব্যবহারের নিয়ম
 
-1. [https://eticket.railway.gov.bd/](https://eticket.railway.gov.bd/) ওপেন করে লগইন করুন এবং ট্যাবটি খোলা রাখুন।
-2. ব্রাউজার টুলবার থেকে **BD Rail Matrix** আইকনে ক্লিক করে **Connected** স্ট্যাটাস নিশ্চিত করুন এবং **Open Matrix Dashboard** বাটনে ক্লিক করুন।
-3. ট্রেন সিলেক্ট করুন। স্টেশন রুট এবং চলাচলের দিন API থেকে অটোমেটিক লোড হবে।
-4. শুধু প্রয়োজনীয় **From** এবং **To** স্টেশন বেছে নিলে অপ্রয়োজনীয় API কল কমে যাবে।
-5. ক্যালেন্ডার থেকে আজ থেকে সর্বোচ্চ **১০ দিনের** মধ্যে একটি রানিং তারিখ বেছে নিন। অফ-ডে তারিখগুলো `OFF` এবং disabled থাকে।
-6. **Scan Matrix** বাটনে ক্লিক করুন। রেট-লিমিট এড়াতে রিকোয়েস্ট ধীরে ও নিরাপদে পাঠানো হয়।
-7. স্ক্যান শেষ হলে ক্লাস পিল পরিবর্তন করে নতুন কোনো API কল ছাড়াই অন্য ক্লাসের সিট দেখতে পারবেন।
-8. যেকোনো সেলে ক্লিক করলে 2-leg split-ticket বিকল্প এবং অফিসিয়াল বুকিং লিংক দেখাবে।
-9. প্রয়োজনে **Export CSV** বা **Copy Matrix** ব্যবহার করুন।
+১. **BD Rail Matrix** ড্যাশবোর্ডে **Connected** স্ট্যাটাস নিশ্চিত করুন।
+২. ট্রেন সিলেক্ট করুন। স্টেশন রুট এবং চলাচলের দিন API থেকে অটোমেটিক লোড হবে।
+৩. শুধু প্রয়োজনীয় **From** এবং **To** স্টেশন বেছে নিলে অপ্রয়োজনীয় API কল কমে যাবে।
+৪. ক্যালেন্ডার থেকে আজ থেকে সর্বোচ্চ **১০ দিনের** মধ্যে একটি রানিং তারিখ বেছে নিন। অফ-ডে তারিখগুলো `OFF` এবং disabled থাকে।
+৫. **Scan Matrix** বাটনে ক্লিক করুন। রেট-লিমিট এড়াতে রিকোয়েস্ট ধীরে ও নিরাপদে পাঠানো হয়।
+৬. স্ক্যান শেষ হলে ক্লাস পিল পরিবর্তন করে নতুন কোনো API কল ছাড়াই অন্য ক্লাসের সিট দেখতে পারবেন।
+৭. যেকোনো সেলে ক্লিক করলে 2-leg split-ticket বিকল্প এবং অফিসিয়াল বুকিং লিংক দেখাবে।
+৮. প্রয়োজনে **Export CSV** বা **Copy Matrix** ব্যবহার করুন।
 
 ### ম্যাট্রিক্স চিহ্নের অর্থ
 

@@ -15,15 +15,24 @@ export type SeatClass = (typeof SEAT_CLASSES)[number];
 
 export type ThemeMode = 'light' | 'dark';
 
+export type DashboardMode = 'train' | 'route';
+
 export interface RailSession {
   token: string;
   deviceKey: string;
   deviceId: string;
   expiresAt: number | null;
+  isGuest?: boolean;
 }
 
 export type SessionFailureReason =
-  'OK' | 'NO_TAB' | 'MISSING_TOKEN' | 'MISSING_DEVICE_HEADERS' | 'EXPIRED_TOKEN' | 'SCRIPT_ERROR';
+  | 'OK'
+  | 'GUEST_MODE'
+  | 'NO_TAB'
+  | 'MISSING_TOKEN'
+  | 'MISSING_DEVICE_HEADERS'
+  | 'EXPIRED_TOKEN'
+  | 'SCRIPT_ERROR';
 
 export interface SessionStatusResponse {
   connected: boolean;
@@ -71,6 +80,15 @@ export interface RouteCellResult {
   fetchedAt: number;
   fromCache: boolean;
   error?: string;
+}
+
+export interface LiveTripSummary {
+  trainNumber: string;
+  trainName: string;
+  departureDateTime?: string;
+  arrivalDateTime?: string;
+  travelTime?: string;
+  byClass: Partial<Record<SeatClass, ClassAvailability>>;
 }
 
 export interface SplitTicketLeg {
