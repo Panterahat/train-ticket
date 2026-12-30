@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">BD Rail Matrix</string>
+    <string name="switch_to_official">Official Site</string>
+    <string name="switch_to_matrix">Sync Session</string>
+</resources>
