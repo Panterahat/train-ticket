@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+.idea/
 *.zip
 *.log
 .env
@@ -8,3 +9,4 @@ coverage/
 .DS_Store
 *.tsbuildinfo
 .vite/
+.vitest-cache/

@@ -4,7 +4,6 @@ export const OFFICIAL_PORTAL_CONFIG = Object.freeze({
   siteOrigin: 'https://eticket.railway.gov.bd',
   homeUrl: 'https://eticket.railway.gov.bd/',
   bookingSearchUrl: 'https://eticket.railway.gov.bd/booking/train/search',
-  hostMatchPattern: 'https://eticket.railway.gov.bd/*',
   repoSlug: 'BD-Rail-Matrix-EXT',
   repoUrl: 'https://github.com/hredhayxz/BD-Rail-Matrix-EXT',
   developerName: 'Md Alhaz Mondal Hredhay',

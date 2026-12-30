@@ -69,10 +69,10 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
   });
 
   it('generates bookmarklet code and parses session payloads from URL hash fragments', () => {
-    const code = generateBookmarkletCode('https://trsin.raverahat.com/');
-    expect(code).startsWith('javascript:');
+    const code = generateBookmarkletCode('https://train.raverahat.com/');
+    expect(code).toMatch(/^javascript:/);
     expect(code).toContain('eticket.railway.gov.bd');
-    expect(code).toContain('https://trsin.raverahat.com/');
+    expect(code).toContain('https://train.raverahat.com/');
 
     expect(parseHashSessionPayload('')).toBeNull();
     expect(parseHashSessionPayload('#invalid')).toBeNull();
@@ -121,8 +121,8 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
     const validJwt = makeMockJwt({ exp: Math.floor((NOW + 600_000) / 1000) });
     const expiredJwt = makeMockJwt({ exp: Math.floor((NOW - 1_000) / 1000) });
 
-    expect(getStoredWebSession(null, NOW).reason).toBe('GUEST_MODE');
-    expect(getStoredWebSession(storage, NOW).reason).toBe('GUEST_MODE');
+    expect(getStoredWebSession(null, NOW).reason).toBe('SCRIPT_ERROR');
+    expect(getStoredWebSession(storage, NOW).reason).toBe('MISSING_TOKEN');
     expect(getStoredWebSessionDraft(null)).toBeNull();
     expect(getStoredWebSessionDraft(storage)).toBeNull();
 
@@ -131,7 +131,8 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
       storage,
       NOW,
     );
-    expect(expiredRes.reason).toBe('GUEST_MODE');
+    expect(expiredRes.connected).toBe(false);
+    expect(expiredRes.reason).toBe('EXPIRED_TOKEN');
     expect(storage.data.size).toBe(0);
 
     const saved = saveWebSession(
@@ -150,7 +151,7 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
     expect(getStoredWebSession(storage, NOW).connected).toBe(true);
 
     clearWebSession(storage);
-    expect(getStoredWebSession(storage, NOW).reason).toBe('GUEST_MODE');
+    expect(getStoredWebSession(storage, NOW).reason).toBe('MISSING_TOKEN');
 
     const brokenStorage: WebSessionStorageAdapter = {
       getItem: () => {
@@ -211,13 +212,12 @@ describe('Web Session Store, Session Modal & Theme Manager', () => {
     expect(formatSessionReasonMessage('MISSING_DEVICE_HEADERS')).toContain('x-device-key');
     expect(formatSessionReasonMessage('MISSING_TOKEN')).toContain('Paste');
     expect(formatSessionReasonMessage('SCRIPT_ERROR')).toContain('storage');
-    expect(formatSessionReasonMessage('NO_TAB')).toContain('No saved session');
 
     // 1-Click Bookmarklet elements rendering & copy
     const bookmarkletLink = document.getElementById(
       'session-bookmarklet-link',
     ) as HTMLAnchorElement;
-    expect(bookmarkletLink.href).startsWith('javascript:');
+    expect(bookmarkletLink.href).toMatch(/^javascript:/);
     bookmarkletLink.click();
 
     const copyBookmarkletBtn = document.getElementById('session-copy-bookmarklet')!;

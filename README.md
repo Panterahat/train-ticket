@@ -60,7 +60,6 @@ npm run verify         # Run all checks and build together
 - **Dual-Sticky Matrix Grid**: Sticky origin column and destination header with `O(1)` incremental updates, color-coded availability tiers, and Light/Dark themes.
 - **2-Leg Split-Ticket Suggestions**: Click any cell to inspect direct availability plus same-train split-ticket combinations with direct links to `eticket.railway.gov.bd`.
 - **Paced Queue & Caching**: 60-second in-memory cache, `1100 ms` spacing between requests, retry/backoff for `429`/`5xx`, and cooldown/auth-expiry circuit breakers.
-- **CSV / TSV Export**: One-click CSV download or clipboard copy with formula-injection neutralization.
 
 ---
 

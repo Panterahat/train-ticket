@@ -22,9 +22,7 @@ export interface SessionModalContext {
 export function formatSessionReasonMessage(reason: SessionFailureReason): string {
   switch (reason) {
     case 'OK':
-      return 'Official account session connected and ready.';
-    case 'GUEST_MODE':
-      return 'Guest Mode active. Searching seat matrices freely without signing in!';
+      return 'Session headers are valid and ready to scan.';
     case 'EXPIRED_TOKEN':
       return 'This JWT token is expired. Log in again on eticket.railway.gov.bd and copy a fresh session.';
     case 'MISSING_DEVICE_HEADERS':
@@ -33,8 +31,6 @@ export function formatSessionReasonMessage(reason: SessionFailureReason): string
       return 'Paste your active session JSON or enter token, x-device-key, and x-device-id below.';
     case 'SCRIPT_ERROR':
       return 'Browser storage could not be accessed. Check site storage permissions.';
-    case 'NO_TAB':
-      return 'No saved session found. Paste your active eticket.railway.gov.bd session headers below.';
   }
 }
 
@@ -102,7 +98,7 @@ export function renderSessionModal(context: SessionModalContext): () => void {
       doc,
       'p',
       'mt-0.5 text-xs text-slate-500 dark:text-slate-400',
-      'Stored only in this browser’s localStorage; API requests go through /api/shohoz on this site.',
+      'Stored only in browser localStorage.',
     ),
   );
 
@@ -140,14 +136,14 @@ export function renderSessionModal(context: SessionModalContext): () => void {
       doc,
       'span',
       'font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5',
-      '⚡ 1-Click Bookmarklet (No DevTools F12 Required!)',
+      '⚡ 1-Click Bookmarklet Sync',
     ),
   );
 
   const bookmarkletCode = generateBookmarkletCode(
     typeof globalThis.location?.href === 'string'
       ? globalThis.location.href.split('#')[0]
-      : 'https://trsin.raverahat.com/',
+      : 'https://train.raverahat.com/',
   );
 
   const bookmarkletActions = createEl(doc, 'div', 'flex items-center gap-1.5');
@@ -199,7 +195,7 @@ export function renderSessionModal(context: SessionModalContext): () => void {
     doc,
     'p',
     'mt-2 text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300',
-    'Drag the button to your Bookmarks Bar. When logged in on eticket.railway.gov.bd, click the bookmark once — it extracts your token, x-device-key, and x-device-id and redirects back here securely via URL hash (#session=...) without sending headers to any server.',
+    'Drag the button to your Bookmarks Bar. While logged in on eticket.railway.gov.bd, click it to sync your session automatically.',
   );
 
   bookmarkletCard.append(bookmarkletTop, bookmarkletInstructions);
@@ -216,7 +212,7 @@ export function renderSessionModal(context: SessionModalContext): () => void {
       doc,
       'span',
       'font-semibold text-slate-700 dark:text-slate-200',
-      'Manual Copy from eticket.railway.gov.bd DevTools Console',
+      'Manual DevTools Console Copy',
     ),
   );
   const helperButtons = createEl(doc, 'div', 'flex items-center gap-1.5');

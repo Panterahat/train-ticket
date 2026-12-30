@@ -147,7 +147,7 @@ export function renderSplitTicketModal(context: SplitTicketPanelContext): () => 
       doc,
       'h3',
       'text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400',
-      '2-Leg Split-Ticket Alternatives (Same Train)',
+      '2-Leg Split-Ticket Alternatives',
     ),
   );
 
@@ -164,7 +164,7 @@ export function renderSplitTicketModal(context: SplitTicketPanelContext): () => 
       doc,
       'p',
       'mt-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-3.5 text-xs text-slate-500 dark:text-slate-400',
-      'No 2-leg split-ticket combinations with available seats on both segments were found in the scanned matrix.',
+      'No 2-leg split-ticket combinations available.',
     );
     noneBox.id = 'split-empty-state';
     splitSection.appendChild(noneBox);

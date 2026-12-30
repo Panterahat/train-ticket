@@ -133,8 +133,8 @@ function buildEstimateSummary(estimate: UncachedEstimate, trainCount: number): s
     return 'Select origin and destination stations to preview matching trains.';
   }
   const cachedCount = Math.max(0, estimate.totalUnique - estimate.uncachedUnique);
-  const cacheNote = cachedCount > 0 ? ` (${cachedCount} already cached)` : '';
-  return `${estimate.totalUnique} unique station pair${estimate.totalUnique === 1 ? '' : 's'} across ${trainCount} train${trainCount === 1 ? '' : 's'}${cacheNote} • Overlapping stops are fetched once and shared.`;
+  const cacheNote = cachedCount > 0 ? ` (${cachedCount} cached)` : '';
+  return `${estimate.totalUnique} pairs across ${trainCount} train${trainCount === 1 ? '' : 's'}${cacheNote}`;
 }
 
 interface TrainCardRefs {

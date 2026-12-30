@@ -169,7 +169,7 @@ export function renderMatrixGrid(options: RenderMatrixOptions): MatrixTableContr
         const td = createEl(doc, 'td', rowIdx === colIdx ? 'rm-cell-diag' : 'rm-cell-lower', '✕');
         td.dataset.tier = 'na';
         td.setAttribute('aria-disabled', 'true');
-        td.title = 'Invalid route (same station or reverse direction)';
+        td.title = 'Invalid route';
         tr.appendChild(td);
       } else {
         const td = createEl(doc, 'td');

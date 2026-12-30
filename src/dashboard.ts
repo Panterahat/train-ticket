@@ -28,12 +28,6 @@ import { renderSessionModal } from './ui/sessionModal';
 import { renderSplitTicketModal } from './ui/splitTicketModal';
 import { getNextAdvanceDates, renderTenDayStrip } from './ui/tenDayStrip';
 import { type DayDirectResult, MatrixApiQueue } from './utils/apiQueue';
-import {
-  buildCsvFilename,
-  buildMatrixClipboardTsv,
-  buildMatrixCsv,
-  triggerCsvDownload,
-} from './utils/csvExport';
 import { fetchLiveTrainRoute } from './utils/liveRoutes';
 import { generateForwardRoutePairs } from './utils/matrixEngine';
 import { applyThemeToDocument, resolveInitialTheme, toggleDocumentTheme } from './utils/theme';
@@ -51,7 +45,6 @@ import {
   type SessionHeaderDraft,
   clearWebSession,
   consumeUrlHashSession,
-  getOrCreateGuestSession,
   getStoredWebSession,
   getStoredWebSessionDraft,
   saveWebSession,
@@ -66,7 +59,6 @@ export interface DashboardDependencies {
   openOfficialSite?: (url?: string) => void;
   apiQueue?: MatrixApiQueue;
   clipboardWriteText?: (text: string) => Promise<void>;
-  downloadCsv?: (csv: string, filename: string) => boolean;
   loadLiveRoute?: (
     trainNumber: string,
     dateOfJourney: string,
@@ -108,7 +100,6 @@ function createDefaultDependencies(): Required<DashboardDependencies> {
     async clipboardWriteText(text: string): Promise<void> {
       await globalThis.navigator.clipboard.writeText(text);
     },
-    downloadCsv: (csv, filename) => triggerCsvDownload(csv, filename),
     async loadLiveRoute(
       trainNumber: string,
       dateOfJourney: string,
@@ -553,14 +544,6 @@ export async function mountDashboard(
   );
 
   const rightButtons = createEl(doc, 'div', 'flex flex-wrap items-center gap-2');
-  const exportCsvBtn = createEl(doc, 'button', 'rm-btn-secondary', '⇩ Export CSV');
-  exportCsvBtn.type = 'button';
-  exportCsvBtn.id = 'dashboard-export-csv';
-
-  const copyMatrixBtn = createEl(doc, 'button', 'rm-btn-secondary', '⧉ Copy Matrix');
-  copyMatrixBtn.type = 'button';
-  copyMatrixBtn.id = 'dashboard-copy-matrix';
-
   const scanBtn = createEl(doc, 'button', 'rm-btn-primary px-4', '⟳ Scan Matrix');
   scanBtn.type = 'button';
   scanBtn.id = 'dashboard-scan-btn';
@@ -574,7 +557,7 @@ export async function mountDashboard(
   checkTenDaysBtn.id = 'dashboard-check-10days-btn';
   checkTenDaysBtn.title = 'Check direct seat availability across the next 10 days';
 
-  rightButtons.append(exportCsvBtn, copyMatrixBtn, checkTenDaysBtn, scanBtn, findTrainsBtn);
+  rightButtons.append(checkTenDaysBtn, scanBtn, findTrainsBtn);
   controlsRow.append(leftInputs, rightButtons);
 
   const progressBox = createEl(
@@ -772,12 +755,6 @@ export async function mountDashboard(
   };
 
   const renderSessionBadgeNow = (status: SessionStatusResponse): number | null => {
-    if (status.session?.isGuest) {
-      statusBadge.className = 'rm-pill-connected';
-      statusBadge.textContent = '● Guest Mode (No Login Required)';
-      statusBadge.title = 'Searching seat availability in Guest Mode (No sign-in required)';
-      return null;
-    }
     if (!status.connected) {
       statusBadge.className = 'rm-pill-disconnected';
       statusBadge.textContent = '● Disconnected';
@@ -1243,10 +1220,10 @@ export async function mountDashboard(
           );
         },
         onAuthExpired: () => {
-          lastSessionStatus = getOrCreateGuestSession();
+          lastSessionStatus = { connected: false, session: null, reason: 'EXPIRED_TOKEN' };
           syncSessionBadgeUi(lastSessionStatus);
-          authBanner.hidden = true;
-          setProgressText('Official session expired — switched automatically to Guest Mode!', 0);
+          authBanner.hidden = false;
+          setProgressText('Official session expired! Please re-authenticate.', 0);
         },
         onRateLimit: (cooldownSeconds) => {
           startRateLimitCooldown(cooldownSeconds);
@@ -1610,10 +1587,10 @@ export async function mountDashboard(
         seatClass: selectedClass,
         session: activeSession.session,
         onAuthExpired: () => {
-          lastSessionStatus = getOrCreateGuestSession();
+          lastSessionStatus = { connected: false, session: null, reason: 'EXPIRED_TOKEN' };
           syncSessionBadgeUi(lastSessionStatus);
-          authBanner.hidden = true;
-          setProgressText('Official session expired — switched automatically to Guest Mode!', 0);
+          authBanner.hidden = false;
+          setProgressText('Official session expired! Please re-authenticate.', 0);
         },
         onRateLimit: (cooldownSeconds) => {
           startRateLimitCooldown(cooldownSeconds);
@@ -1733,10 +1710,10 @@ export async function mountDashboard(
           );
         },
         onAuthExpired: () => {
-          lastSessionStatus = getOrCreateGuestSession();
+          lastSessionStatus = { connected: false, session: null, reason: 'EXPIRED_TOKEN' };
           syncSessionBadgeUi(lastSessionStatus);
-          authBanner.hidden = true;
-          setProgressText('Official session expired — switched automatically to Guest Mode!', 0);
+          authBanner.hidden = false;
+          setProgressText('Official session expired! Please re-authenticate.', 0);
         },
         onRateLimit: (cooldownSeconds) => {
           startRateLimitCooldown(cooldownSeconds);
@@ -1797,8 +1774,6 @@ export async function mountDashboard(
     trainField.hidden = isRoute;
     fromField.hidden = isRoute;
     toField.hidden = isRoute;
-    exportCsvBtn.hidden = isRoute;
-    copyMatrixBtn.hidden = isRoute;
     scanBtn.hidden = isRoute;
     runningDaysRow.hidden = isRoute || liveRunningDays.length === 0;
     dateOffTag.hidden = isRoute || isRunningOn(selectedDate);
@@ -2026,10 +2001,10 @@ export async function mountDashboard(
           );
         },
         onAuthExpired: () => {
-          lastSessionStatus = getOrCreateGuestSession();
+          lastSessionStatus = { connected: false, session: null, reason: 'EXPIRED_TOKEN' };
           syncSessionBadgeUi(lastSessionStatus);
-          authBanner.hidden = true;
-          setProgressText('Official session expired — switched automatically to Guest Mode!', 0);
+          authBanner.hidden = false;
+          setProgressText('Official session expired! Please re-authenticate.', 0);
         },
         onRateLimit: (cooldownSeconds) => {
           startRateLimitCooldown(cooldownSeconds);
@@ -2136,36 +2111,6 @@ export async function mountDashboard(
     } else {
       void runMatrixScan();
     }
-  });
-
-  exportCsvBtn.addEventListener('click', () => {
-    const csv = buildMatrixCsv({
-      train: { ...selectedTrain, stations: getActiveStations() },
-      dateOfJourney: selectedDate,
-      seatClass: selectedClass,
-      resultsMap: currentResults,
-    });
-    deps.downloadCsv(csv, buildCsvFilename(selectedTrain.number, selectedDate, selectedClass));
-  });
-
-  copyMatrixBtn.addEventListener('click', () => {
-    const tsv = buildMatrixClipboardTsv({
-      train: { ...selectedTrain, stations: getActiveStations() },
-      dateOfJourney: selectedDate,
-      seatClass: selectedClass,
-      resultsMap: currentResults,
-    });
-    void deps
-      .clipboardWriteText(tsv)
-      .then(() => {
-        copyMatrixBtn.textContent = '✓ Copied!';
-        setTimeout(() => {
-          copyMatrixBtn.textContent = '⧉ Copy Matrix';
-        }, 1200);
-      })
-      .catch(() => {
-        copyMatrixBtn.textContent = 'Copy failed';
-      });
   });
 
   populateTrainOptions('');

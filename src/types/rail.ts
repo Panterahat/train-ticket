@@ -22,13 +22,10 @@ export interface RailSession {
   deviceKey: string;
   deviceId: string;
   expiresAt: number | null;
-  isGuest?: boolean;
 }
 
 export type SessionFailureReason =
   | 'OK'
-  | 'GUEST_MODE'
-  | 'NO_TAB'
   | 'MISSING_TOKEN'
   | 'MISSING_DEVICE_HEADERS'
   | 'EXPIRED_TOKEN'
@@ -105,8 +102,3 @@ export interface SplitTicketSuggestion {
   totalFare: number;
   minSeats: number;
 }
-
-export type ExtensionRequestMessage =
-  | { type: 'GET_RAIL_SESSION' }
-  | { type: 'OPEN_DASHBOARD' }
-  | { type: 'OPEN_OFFICIAL_SITE'; url?: string };

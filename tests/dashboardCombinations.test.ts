@@ -119,7 +119,6 @@ describe('Dashboard UI: Combination Matrix, Theme, Class Filters, Cache, Retry, 
       cacheTtlMs: 60_000,
     });
 
-    const downloadCsv = vi.fn().mockReturnValue(true);
     const clipboardWriteText = vi.fn().mockResolvedValue(undefined);
     const openOfficialSite = vi.fn();
 
@@ -127,7 +126,6 @@ describe('Dashboard UI: Combination Matrix, Theme, Class Filters, Cache, Retry, 
       trains: SAMPLE_TRAINS,
       requestSession: async () => sessionState,
       apiQueue,
-      downloadCsv,
       clipboardWriteText,
       openOfficialSite,
     });
@@ -236,25 +234,7 @@ describe('Dashboard UI: Combination Matrix, Theme, Class Filters, Cache, Retry, 
     document.getElementById('split-ticket-close')!.click();
     expect(modalHost.textContent).toBe('');
 
-    // 8. Export CSV & Copy Matrix to Clipboard (both success & failure branches)
-    document.getElementById('dashboard-export-csv')!.click();
-    expect(downloadCsv).toHaveBeenCalledTimes(1);
-    expect(downloadCsv.mock.calls[0]?.[1]).toBe('bd-rail-matrix-726-2026-12-25-s_chair.csv');
-
-    const copyBtn = document.getElementById('dashboard-copy-matrix')!;
-    copyBtn.click();
-    await vi.waitFor(() => {
-      expect(clipboardWriteText).toHaveBeenCalledTimes(1);
-      expect(copyBtn.textContent).toContain('Copied!');
-    });
-
-    clipboardWriteText.mockRejectedValueOnce(new Error('clipboard denied'));
-    copyBtn.click();
-    await vi.waitFor(() => {
-      expect(copyBtn.textContent).toBe('Copy failed');
-    });
-
-    // 9. Search Filter & Train Dropdown Selection rebuilds matrix cleanly
+    // 8. Search Filter & Train Dropdown Selection rebuilds matrix cleanly
     const searchInput = document.getElementById('dashboard-train-search') as HTMLInputElement;
     searchInput.value = 'Chattogram';
     searchInput.dispatchEvent(new Event('input'));
